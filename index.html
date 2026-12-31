@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>NAME — Biryani, sealed by hand</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#05050a;overflow:hidden;
+    font-family:ui-serif,Georgia,"Times New Roman",serif;
+    color:#efe6d8;-webkit-font-smoothing:antialiased}
+  canvas{position:fixed;inset:0;display:block;touch-action:none}
+
+  /* ---------- VIGNETTE ---------- */
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
+    background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 35%, rgba(0,0,0,.55) 78%, rgba(0,0,0,.88) 100%)}
+
+  /* ---------- UI ---------- */
+  #ui{position:fixed;inset:0;pointer-events:none;z-index:10}
+
+  #hint{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);
+    font-size:14px;letter-spacing:.14em;color:#c9bda8;text-align:center;
+    max-width:620px;line-height:1.7;text-shadow:0 2px 20px rgba(0,0,0,.95);
+    transition:opacity .5s;opacity:0}
+  #hint.on{opacity:1}
+  #hint em{color:#e8c98a;font-style:normal}
+
+  #actions{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);
+    display:flex;gap:14px;pointer-events:none}
+
+  .btn{pointer-events:auto;cursor:pointer;background:transparent;
+    border:1px solid rgba(232,201,138,.42);color:#e8c98a;
+    padding:13px 30px;font-family:inherit;font-size:12px;letter-spacing:.22em;
+    text-transform:uppercase;border-radius:2px;
+    transition:background .3s,border-color .3s,color .3s,opacity .4s,transform .3s;
+    backdrop-filter:blur(6px);opacity:0;transform:translateY(8px)}
+  .btn.on{opacity:1;transform:translateY(0)}
+  .btn:hover{background:rgba(232,201,138,.13);border-color:#e8c98a;color:#fff4dc}
+
+  #ingredients{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);
+    display:flex;flex-wrap:wrap;gap:9px;justify-content:center;
+    max-width:min(920px,92vw);opacity:0;pointer-events:none;transition:opacity .6s}
+  #ingredients.on{opacity:1}
+  .ing{pointer-events:auto;cursor:pointer;background:rgba(12,10,8,.62);
+    border:1px solid rgba(232,201,138,.22);padding:11px 17px;border-radius:3px;
+    color:#e3d7c2;font-family:inherit;text-align:left;min-width:150px;
+    transition:all .3s;backdrop-filter:blur(9px)}
+  .ing .n{display:block;font-size:12.5px;letter-spacing:.05em}
+  .ing .d{display:block;font-size:9.5px;letter-spacing:.1em;color:#8d7f6b;
+    margin-top:4px;font-style:italic;text-transform:none}
+  .ing:hover{border-color:rgba(232,201,138,.85);background:rgba(48,34,16,.72);
+    transform:translateY(-3px)}
+  .ing.used{opacity:.26;pointer-events:none;filter:saturate(.2)}
+  .ing.used .n::after{content:" ✓";color:#e8c98a}
+
+  #combos{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);
+    display:flex;gap:16px;opacity:0;pointer-events:none;transition:opacity .6s}
+  #combos.on{opacity:1}
+  .combo{pointer-events:auto;cursor:pointer;background:rgba(12,10,8,.66);
+    border:1px solid rgba(232,201,138,.28);padding:18px 24px;border-radius:3px;
+    color:#e3d7c2;font-family:inherit;min-width:172px;text-align:left;
+    transition:all .35s;backdrop-filter:blur(9px)}
+  .combo:hover{border-color:#e8c98a;background:rgba(56,38,16,.8);transform:translateY(-4px)}
+  .combo .t{font-size:10px;letter-spacing:.24em;color:#8d7f6b;text-transform:uppercase}
+  .combo .m{font-size:17px;letter-spacing:.03em;margin:7px 0;color:#f4e6cd}
+  .combo .p{font-size:11px;letter-spacing:.14em;color:#e8c98a}
+  .combo.sel{border-color:#e8c98a;background:rgba(70,46,16,.85);box-shadow:0 0 40px rgba(232,201,138,.16)}
+
+  #labels{position:absolute;inset:0;pointer-events:none}
+  .lbl{position:absolute;transform:translate(-50%,-50%);opacity:0;
+    transition:opacity .5s;white-space:nowrap;text-align:left;
+    font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#e8c98a;
+    text-shadow:0 0 18px rgba(0,0,0,1),0 0 4px rgba(0,0,0,1)}
+  .lbl.on{opacity:1}
+  .lbl b{display:block;font-weight:400;font-size:12.5px;letter-spacing:.08em;
+    color:#f4e6cd;text-transform:none;margin-bottom:3px}
+  .lbl i{display:block;font-style:italic;font-size:9.5px;letter-spacing:.06em;
+    color:#8d7f6b;text-transform:none;margin-top:2px}
+
+  /* ============================================================
+     OPENING — WHITE CURTAIN + SELF-DRAWING LOGO
+     ============================================================ */
+  #curtain{
+    position:fixed; inset:0; background:#faf8f4;
+    z-index:20;
+    transition: transform 1.0s cubic-bezier(0.72, 0, 0.28, 1);
+    will-change: transform;
+  }
+  #curtain.lift{ transform: translateY(-100%); }
+
+  #logoWrap{
+    position:fixed;
+    left:50%;
+    top:50%;
+    width: clamp(220px, 40vw, 340px);
+    transform: translate(-50%, -50%);
+    transform-origin: center center;
+    z-index:30;
+    pointer-events:none;
+    transition:
+      left   1.15s cubic-bezier(0.65, 0, 0.35, 1),
+      top    1.15s cubic-bezier(0.65, 0, 0.35, 1),
+      width  1.15s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  #logoWrap.travel{
+    left: 79px;   /* visual left edge lands at 24px */
+    top:  67px;   /* visual top  edge lands at 12px */
+    width: 110px;
+  }
+
+  .logo-svg{
+    width:100%; height:auto; display:block; overflow:visible;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* strokes that draw themselves */
+  .logo-svg .draw{
+    fill:none;
+    stroke:#a67c2a;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+    transition: stroke 800ms ease;
+  }
+  body.lifted .logo-svg .draw{ stroke:#e8c98a; }
+
+  /* text reveals */
+  .logo-text, .logo-sub{
+    fill:#a67c2a;
+    opacity:0;
+    transition: opacity 600ms ease, fill 800ms ease;
+  }
+  .logo-text.in, .logo-sub.in{ opacity:1; }
+  body.lifted .logo-text,
+  body.lifted .logo-sub{ fill:#e8c98a; }
+
+  @media (max-width:720px){
+    #hint{bottom:190px;font-size:12px;padding:0 24px}
+    #ingredients{bottom:150px;max-width:94vw}
+    .ing{min-width:132px;padding:9px 12px}
+    .combo{min-width:120px;padding:14px 15px}
+    #combos{gap:9px}
+    #logoWrap{ width: clamp(200px, 58vw, 300px); }
+    #logoWrap.travel{ left: 62px; top: 58px; width: 88px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vignette"></div>
+
+<!-- ============================================================
+     OPENING : WHITE CURTAIN + SELF-DRAWING LOGO
+     ============================================================ -->
+<div id="curtain"></div>
+
+<div id="logoWrap">
+  <svg class="logo-svg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" aria-label="NAME — Biryani, sealed by hand">
+
+    <!-- STEAM -->
+    <path class="draw" data-dur="420" data-delay="780"
+          d="M 165 105 Q 158 78 168 55 Q 178 32 168 12"
+          stroke-width="3.2"/>
+    <path class="draw" data-dur="420" data-delay="880"
+          d="M 200 100 Q 193 72 203 48 Q 213 25 203 5"
+          stroke-width="3.2"/>
+    <path class="draw" data-dur="420" data-delay="980"
+          d="M 235 105 Q 228 78 238 55 Q 248 32 238 12"
+          stroke-width="3.2"/>
+
+    <!-- POT BODY -->
+    <path class="draw" data-dur="640" data-delay="0"
+          d="M 110 175 Q 100 260 200 285 Q 300 260 290 175"
+          stroke-width="4"/>
+
+    <!-- RIM -->
+    <path class="draw" data-dur="240" data-delay="400"
+          d="M 108 175 L 292 175"
+          stroke-width="4"/>
+
+    <!-- LID -->
+    <path class="draw" data-dur="480" data-delay="300"
+          d="M 135 175 Q 165 118 200 115 Q 235 118 265 175"
+          stroke-width="4"/>
+
+    <!-- KNOB -->
+    <circle class="draw" data-dur="320" data-delay="540"
+            cx="200" cy="107" r="8"
+            stroke-width="4"/>
+
+    <!-- NAME -->
+    <text class="logo-text" x="200" y="350" text-anchor="middle"
+          font-family="Georgia, 'Times New Roman', serif"
+          font-size="54" letter-spacing="12">NAME</text>
+
+    <text class="logo-sub" x="200" y="385" text-anchor="middle"
+          font-family="Georgia, 'Times New Roman', serif"
+          font-size="13" letter-spacing="2" font-style="italic">Biryani, sealed by hand</text>
+
+  </svg>
+</div>
+
+<!-- ============================================================
+     MAIN UI
+     ============================================================ -->
+<div id="ui">
+  <div id="labels"></div>
+  <div id="hint"></div>
+  <div id="ingredients"></div>
+  <div id="combos"></div>
+  <div id="actions"><button class="btn" id="mainBtn"></button></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ============================================================
+   0. UTILITIES
+   ============================================================ */
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+const lerp  = (a,b,t)=>a+(b-a)*t;
+const rnd   = (a=1,b)=> b===undefined ? Math.random()*a : a+Math.random()*(b-a);
+
+const easeInOutCubic = t => t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const easeOutCubic   = t => 1-Math.pow(1-t,3);
+const easeInCubic    = t => t*t*t;
+const easeOutQuint   = t => 1-Math.pow(1-t,5);
+const easeOutBack    = t => { const c1=1.70158, c3=c1+1; return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2); };
+const easeInOutQuart = t => t<0.5 ? 8*t*t*t*t : 1-Math.pow(-2*t+2,4)/2;
+
+/* ---- tween engine ---- */
+function getPath(o,p){ return p.split('.').reduce((a,k)=>a[k],o); }
+function setPath(o,p,v){ const ks=p.split('.'); const last=ks.pop(); let t=o; for(const k of ks) t=t[k]; t[last]=v; }
+
+const tweens = [];
+function tween(opts){
+  const {target,to,dur=1,ease=easeInOutCubic,delay=0,onDone,onUpdate} = opts;
+  const from = {};
+  for(const k in to) from[k] = getPath(target,k);
+  tweens.push({target,from,to,dur,ease,t:-delay,onDone,onUpdate});
+}
+function updateTweens(dt){
+  for(let i=tweens.length-1;i>=0;i--){
+    const tw = tweens[i];
+    tw.t += dt;
+    if(tw.t < 0) continue;
+    const k = Math.min(tw.t/tw.dur,1);
+    const e = tw.ease(k);
+    for(const key in tw.to) setPath(tw.target,key,tw.from[key]+(tw.to[key]-tw.from[key])*e);
+    if(tw.onUpdate) tw.onUpdate(k,e);
+    if(k>=1){ if(tw.onDone) tw.onDone(); tweens.splice(i,1); }
+  }
+}
+function killTweens(match){
+  for(let i=tweens.length-1;i>=0;i--) if(match(tweens[i])) tweens.splice(i,1);
+}
+
+/* ============================================================
+   1. RENDERER / SCENE / CAMERA
+   ============================================================ */
+const canvas   = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05050a);
+scene.fog = new THREE.Fog(0x05050a, 11, 26);
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.05, 200);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+const envRT = pmrem.fromScene(new RoomEnvironment(), 0.045);
+scene.environment = envRT.texture;
+pmrem.dispose();
+
+/* ============================================================
+   2. LIGHTING
+   ============================================================ */
+const hemi = new THREE.HemisphereLight(0x4a5a78, 0x120a04, 0.55);
+scene.add(hemi);
+
+const key = new THREE.DirectionalLight(0xfff0d8, 3.1);
+key.position.set(4.2, 8.5, 5.0);
+key.castShadow = true;
+key.shadow.mapSize.set(2048,2048);
+key.shadow.camera.left = -5;  key.shadow.camera.right = 5;
+key.shadow.camera.top  =  5;  key.shadow.camera.bottom = -5;
+key.shadow.camera.near = 0.5; key.shadow.camera.far = 24;
+key.shadow.bias = -0.0009;
+key.shadow.normalBias = 0.018;
+scene.add(key, key.target);
+
+const rim = new THREE.DirectionalLight(0xffab5e, 1.35);
+rim.position.set(-5, 3.5, -4.5);
+scene.add(rim);
+
+const coolFill = new THREE.DirectionalLight(0x7fa8e0, 0.55);
+coolFill.position.set(-4, 5, 6);
+scene.add(coolFill);
+
+const accentSpot = new THREE.SpotLight(0xffd9a0, 55, 12, 0.55, 0.7, 1.6);
+accentSpot.position.set(2.4, 5.4, 2.4);
+accentSpot.target.position.set(0, 1.2, 0);
+scene.add(accentSpot, accentSpot.target);
+
+const coalLights = [];
+
+/* ============================================================
+   3. PROCEDURAL TEXTURES
+   ============================================================ */
+function makeCanvas(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
+
+function makeTex(w,h,draw,opts={}){
+  const c = makeCanvas(w,h);
+  const ctx = c.getContext('2d');
+  draw(ctx,w,h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = opts.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if(opts.repeat) t.repeat.set(opts.repeat[0], opts.repeat[1]);
+  t.anisotropy = 8;
+  return t;
+}
+
+function normalFromCanvas(srcCanvas, strength){
+  const s = srcCanvas.width;
+  const src = srcCanvas.getContext('2d').getImageData(0,0,s,s).data;
+  const outC = makeCanvas(s,s);
+  const octx = outC.getContext('2d');
+  const out = octx.createImageData(s,s);
+  const H = (x,y)=>{ x=((x%s)+s)%s; y=((y%s)+s)%s; return src[(y*s+x)*4]/255; };
+  for(let y=0;y<s;y++){
+    for(let x=0;x<s;x++){
+      const dx = (H(x+1,y)-H(x-1,y))*strength;
+      const dy = (H(x,y+1)-H(x,y-1))*strength;
+      let nx=-dx, ny=dy, nz=1;
+      const l = Math.hypot(nx,ny,nz);
+      nx/=l; ny/=l; nz/=l;
+      const i=(y*s+x)*4;
+      out.data[i]   = (nx*0.5+0.5)*255;
+      out.data[i+1] = (ny*0.5+0.5)*255;
+      out.data[i+2] = (nz*0.5+0.5)*255;
+      out.data[i+3] = 255;
+    }
+  }
+  octx.putImageData(out,0,0);
+  const t = new THREE.CanvasTexture(outC);
+  t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+function hammeredNormal(size=512){
+  const c = makeCanvas(size,size);
+  const x = c.getContext('2d');
+  x.fillStyle = '#808080'; x.fillRect(0,0,size,size);
+  let seed = 913;
+  const r = ()=> (seed = (seed*16807)%2147483647)/2147483647;
+  for(let i=0;i<320;i++){
+    const cx = r()*size, cy = r()*size, rad = 6+r()*24;
+    for(let ox=-1;ox<=1;ox++) for(let oy=-1;oy<=1;oy++){
+      const px = cx+ox*size, py = cy+oy*size;
+      if(px < -rad-3 || px > size+rad+3 || py < -rad-3 || py > size+rad+3) continue;
+      const g = x.createRadialGradient(px,py,0,px,py,rad);
+      g.addColorStop(0,   'rgba(8,8,8,0.95)');
+      g.addColorStop(0.58,'rgba(72,72,72,0.48)');
+      g.addColorStop(1,   'rgba(128,128,128,0)');
+      x.fillStyle = g;
+      x.beginPath(); x.arc(px,py,rad,0,Math.PI*2); x.fill();
+    }
+  }
+  return normalFromCanvas(c, 3.6);
+}
+
+function woodTexture(){
+  const c = makeCanvas(1024,1024);
+  const x = c.getContext('2d');
+  x.fillStyle = '#3b2415'; x.fillRect(0,0,1024,1024);
+  const planks = 6;
+  const ph = 1024/planks;
+  for(let i=0;i<planks;i++){
+    const y0 = i*ph;
+    const tone = 0.82 + Math.random()*0.34;
+    x.fillStyle = `rgb(${Math.floor(62*tone)},${Math.floor(38*tone)},${Math.floor(23*tone)})`;
+    x.fillRect(0,y0,1024,ph);
+    for(let g=0; g<70; g++){
+      const gy = y0 + Math.random()*ph;
+      const dark = Math.random()<0.5;
+      x.strokeStyle = dark ? `rgba(18,10,5,${0.05+Math.random()*0.16})`
+                           : `rgba(132,94,58,${0.04+Math.random()*0.13})`;
+      x.lineWidth = 0.5+Math.random()*1.7;
+      x.beginPath();
+      x.moveTo(0,gy);
+      for(let px=0;px<=1024;px+=26) x.lineTo(px, gy + Math.sin(px*0.011+g*1.7)*2.6);
+      x.stroke();
+    }
+    x.fillStyle='rgba(0,0,0,0.42)'; x.fillRect(0,y0,1024,2.5);
+    x.fillStyle='rgba(255,220,170,0.05)'; x.fillRect(0,y0+3,1024,1.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+function softDotTex(){
+  return makeTex(128,128,(x,w,h)=>{
+    const g = x.createRadialGradient(64,64,0,64,64,64);
+    g.addColorStop(0,   'rgba(255,255,255,0.72)');
+    g.addColorStop(0.42,'rgba(255,255,255,0.20)');
+    g.addColorStop(1,   'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0,0,w,h);
+  });
+}
+
+function groundAlpha(){
+  return makeTex(512,512,(x,w,h)=>{
+    const g = x.createRadialGradient(256,256,10,256,256,256);
+    g.addColorStop(0,   'rgba(255,255,255,1)');
+    g.addColorStop(0.55,'rgba(255,255,255,0.85)');
+    g.addColorStop(1,   'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0,0,w,h);
+  });
+}
+
+function doughNormal(){
+  const c = makeCanvas(256,256);
+  const x = c.getContext('2d');
+  x.fillStyle='#808080'; x.fillRect(0,0,256,256);
+  for(let i=0;i<900;i++){
+    const px=Math.random()*256, py=Math.random()*256, r=1+Math.random()*7;
+    const g = x.createRadialGradient(px,py,0,px,py,r);
+    const v = Math.random()<0.5? 'rgba(40,40,40,0.5)' : 'rgba(200,200,200,0.35)';
+    g.addColorStop(0,v); g.addColorStop(1,'rgba(128,128,128,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(px,py,r,0,7); x.fill();
+  }
+  return normalFromCanvas(c, 1.4);
+}
+
+const HAMMER_NORMAL = hammeredNormal(512);
+const WOOD_TEX      = woodTexture();
+const SOFT_DOT      = softDotTex();
+const GROUND_ALPHA  = groundAlpha();
+const DOUGH_NORMAL  = doughNormal();
+
+/* ============================================================
+   4. GROUND
+   ============================================================ */
+{
+  const g = new THREE.CircleGeometry(16, 96);
+  const m = new THREE.MeshStandardMaterial({
+    color: 0x15110d, roughness: 0.96, metalness: 0.02,
+    alphaMap: GROUND_ALPHA, transparent: true, envMapIntensity: 0.35
+  });
+  const ground = new THREE.Mesh(g, m);
+  ground.rotation.x = -Math.PI/2;
+  ground.position.y = -0.005;
+  ground.receiveShadow = true;
+  scene.add(ground);
+}
+
+/* ============================================================
+   5. COALS
+   ============================================================ */
+const coalGroup = new THREE.Group();
+scene.add(coalGroup);
+
+function makeCoalGeo(size){
+  let geo = new THREE.IcosahedronGeometry(size, 1);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i);
+    const n = 0.70 + 0.62*Math.abs(Math.sin(v.x*13.7 + v.y*29.3 + v.z*7.1));
+    pos.setXYZ(i, v.x*n*1.12, v.y*n*0.82, v.z*n);
+  }
+  geo.computeVertexNormals();
+
+  const count = pos.count;
+  const colors = new Float32Array(count*3);
+  for(let f=0; f<count; f+=3){
+    const heat = Math.pow(Math.random(), 2.6);
+    const R = 0.018 + heat*2.35;
+    const G = 0.014 + heat*0.62;
+    const B = 0.012 + heat*0.10;
+    for(let k=0;k<3;k++){
+      colors[(f+k)*3+0] = R;
+      colors[(f+k)*3+1] = G;
+      colors[(f+k)*3+2] = B;
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+  return geo;
+}
+
+const coalMat = new THREE.MeshBasicMaterial({ vertexColors:true, toneMapped:false });
+const coalGeos = [makeCoalGeo(0.135), makeCoalGeo(0.118), makeCoalGeo(0.152)];
+
+const COAL_RING_R = 2.42;
+for(let i=0;i<52;i++){
+  const a  = (i/52)*Math.PI*2 + rnd(-0.05,0.05);
+  const rr = COAL_RING_R + rnd(-0.34,0.34);
+  const geo = coalGeos[i%3];
+  const m = new THREE.Mesh(geo, coalMat);
+  m.position.set(Math.cos(a)*rr, rnd(0.04,0.19), Math.sin(a)*rr);
+  m.rotation.set(rnd(6.28), rnd(6.28), rnd(6.28));
+  m.scale.setScalar(rnd(0.72,1.28));
+  coalGroup.add(m);
+}
+for(let i=0;i<22;i++){
+  const a  = rnd(6.28), rr = rnd(0.55, 2.0);
+  const m = new THREE.Mesh(coalGeos[i%3], coalMat);
+  m.position.set(Math.cos(a)*rr, rnd(0.03,0.11), Math.sin(a)*rr);
+  m.rotation.set(rnd(6.28), rnd(6.28), rnd(6.28));
+  m.scale.setScalar(rnd(0.55,1.0));
+  coalGroup.add(m);
+}
+for(let i=0;i<18;i++){
+  const a = (i/18)*Math.PI*2;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: SOFT_DOT, color: 0xff5a12, transparent:true,
+    opacity: 0.30, blending: THREE.AdditiveBlending, depthWrite:false
+  }));
+  s.position.set(Math.cos(a)*COAL_RING_R, 0.12, Math.sin(a)*COAL_RING_R);
+  s.scale.setScalar(rnd(1.1,1.9));
+  coalGroup.add(s);
+}
+for(let i=0;i<5;i++){
+  const a = (i/5)*Math.PI*2 + 0.4;
+  const l = new THREE.PointLight(0xff5e18, 3.4, 6.5, 2.0);
+  l.position.set(Math.cos(a)*COAL_RING_R, 0.34, Math.sin(a)*COAL_RING_R);
+  l.userData.phase = rnd(6.28);
+  scene.add(l);
+  coalLights.push(l);
+}
+
+/* ============================================================
+   6. HANDI POTS
+   ============================================================ */
+const TABLE_TOP = 0.99;
+const POT_R = 0.42, POT_H = 0.62;
+
+function handiBodyGeo(r,h){
+  const pts = [
+    new THREE.Vector2(0.001, 0),
+    new THREE.Vector2(r*0.44, 0),
+    new THREE.Vector2(r*0.70, h*0.09),
+    new THREE.Vector2(r*0.90, h*0.31),
+    new THREE.Vector2(r*1.00, h*0.57),
+    new THREE.Vector2(r*0.95, h*0.79),
+    new THREE.Vector2(r*0.86, h*0.92),
+    new THREE.Vector2(r*0.90, h*0.985),
+    new THREE.Vector2(r*0.955, h*1.00),
+  ];
+  return new THREE.LatheGeometry(pts, 72);
+}
+const BODY_GEO = handiBodyGeo(POT_R, POT_H);
+
+function lidGeo(r){
+  const g = new THREE.SphereGeometry(r*0.94, 56, 20, 0, Math.PI*2, 0, Math.PI*0.44);
+  g.scale(1, 0.62, 1);
+  g.translate(0, -r*0.30, 0);
+  return g;
+}
+const LID_GEO = lidGeo(POT_R);
+
+function createHandi(colorHex){
+  const g = new THREE.Group();
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    metalness: 1.0,
+    roughness: 0.37,
+    normalMap: HAMMER_NORMAL,
+    normalScale: new THREE.Vector2(1.15,1.15),
+    envMapIntensity: 1.15,
+    side: THREE.DoubleSide
+  });
+
+  const body = new THREE.Mesh(BODY_GEO, mat);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  const rimT = new THREE.Mesh(
+    new THREE.TorusGeometry(POT_R*0.955, 0.016, 10, 72),
+    mat
+  );
+  rimT.rotation.x = Math.PI/2;
+  rimT.position.y = POT_H;
+  rimT.castShadow = true;
+  g.add(rimT);
+
+  const lid = new THREE.Group();
+  const lidMesh = new THREE.Mesh(LID_GEO, mat);
+  lidMesh.castShadow = true;
+  lidMesh.position.y = POT_H + 0.005;
+  lid.add(lidMesh);
+
+  const knob = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 20, 14),
+    mat
+  );
+  knob.scale.y = 0.8;
+  knob.position.y = POT_H + 0.185;
+  knob.castShadow = true;
+  lid.add(knob);
+
+  const knobBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.032, 0.058, 0.03, 20),
+    mat
+  );
+  knobBase.position.y = POT_H + 0.152;
+  lid.add(knobBase);
+
+  g.add(lid);
+
+  g.userData = { mat, lid, body, lidMesh };
+  g.traverse(o=>{ if(o.isMesh) o.userData.pot = g; });
+  return g;
+}
+
+const POTS = [];
+const POT_COLORS = [0xb8803f, 0xa9613a, 0xc79449, 0x9d5a35, 0xba7c42, 0xa5643c];
+
+for(let i=0;i<6;i++){
+  const a = (i/6)*Math.PI*2 + 0.28;
+  const pot = createHandi(POT_COLORS[i]);
+  pot.position.set(Math.cos(a)*COAL_RING_R, 0.30, Math.sin(a)*COAL_RING_R);
+  pot.rotation.y = rnd(6.28);
+  scene.add(pot);
+  POTS.push(pot);
+}
+
+/* ============================================================
+   7. TABLE
+   ============================================================ */
+const tableGroup = new THREE.Group();
+scene.add(tableGroup);
+
+{
+  const woodMat = new THREE.MeshStandardMaterial({
+    map: WOOD_TEX, roughness: 0.62, metalness: 0.04,
+    envMapIntensity: 0.45
+  });
+  woodMat.map.repeat.set(1.4,1.4);
+
+  const top = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.35, 1.32, 0.085, 96, 1),
+    woodMat
+  );
+  top.position.y = TABLE_TOP - 0.0425;
+  top.castShadow = true;
+  top.receiveShadow = true;
+  tableGroup.add(top);
+
+  const edge = new THREE.Mesh(
+    new THREE.TorusGeometry(1.345, 0.028, 12, 96),
+    new THREE.MeshStandardMaterial({color:0x1a1410, roughness:0.5, metalness:0.7, envMapIntensity:0.9})
+  );
+  edge.rotation.x = Math.PI/2;
+  edge.position.y = TABLE_TOP - 0.043;
+  tableGroup.add(edge);
+
+  const pedMat = new THREE.MeshStandardMaterial({
+    color:0x231a13, roughness:0.42, metalness:0.85, envMapIntensity:0.9
+  });
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.20,0.30,0.90,40), pedMat);
+  ped.position.y = 0.45;
+  ped.castShadow = true; ped.receiveShadow = true;
+  tableGroup.add(ped);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.66,0.055,56), pedMat);
+  base.position.y = 0.028;
+  base.castShadow = true; base.receiveShadow = true;
+  tableGroup.add(base);
+}
+
+/* ============================================================
+   8. BIRYANI LAYER SYSTEM
+   ============================================================ */
+const STACK_R = 0.365;
+const STACK_Y = TABLE_TOP + 0.018;
+
+const stackGroup = new THREE.Group();
+stackGroup.position.set(0, STACK_Y, 0);
+scene.add(stackGroup);
+
+const LAYER_DEFS = [
+  { id:'rice',    name:'Long-grain basmati', sub:'Aged 18 months',
+    thick:0.130, color:0xf0e4c9, kind:'grain',  count:820, sep:0.145 },
+  { id:'meat',    name:'Marinated mutton',   sub:'Yoghurt · chilli · garam masala',
+    thick:0.110, color:0x6d2b18, kind:'chunk',  count:300, sep:0.145 },
+  { id:'saffron', name:'Saffron rice',       sub:'Kashmiri saffron · kewra',
+    thick:0.130, color:0xefc35f, kind:'grain',  count:820, sep:0.145 },
+  { id:'onion',   name:'Barista onions',     sub:'Fried until sweet',
+    thick:0.062, color:0x8a4a1e, kind:'strand', count:620, sep:0.145 },
+  { id:'mint',    name:'Mint & coriander',   sub:'Torn, never chopped',
+    thick:0.050, color:0x2f6b2a, kind:'flake',  count:380, sep:0.145 },
+  { id:'dough',   name:'Dough seal',         sub:'To trap the steam',
+    thick:0.038, color:0xd8c39a, kind:'disc',   count:0,   sep:0.145 },
+];
+
+let cumY = 0;
+LAYER_DEFS.forEach((d,i)=>{ d.baseY = cumY; d.index = i; cumY += d.thick; });
+const STACK_H = cumY;
+
+function makeGrainGeo(){
+  const g = new THREE.SphereGeometry(1, 9, 7);
+  const p = g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    p.setXYZ(i, x*0.0335, y*0.0112, z*0.0112 + 0.0042*x*x);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function makeChunkGeo(){
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i);
+    const n = 0.72 + 0.55*Math.abs(Math.sin(v.x*9.1+v.y*14.3+v.z*6.7));
+    p.setXYZ(i, v.x*n*0.031, v.y*n*0.020, v.z*n*0.026);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function makeStrandGeo(){
+  const g = new THREE.TorusGeometry(0.026, 0.0052, 4, 12, Math.PI*0.88);
+  g.rotateX(Math.PI/2);
+  return g;
+}
+function makeFlakeGeo(){
+  const g = new THREE.IcosahedronGeometry(1, 0);
+  g.scale(0.021, 0.0024, 0.013);
+  return g;
+}
+
+const GRAIN_GEO  = makeGrainGeo();
+const CHUNK_GEO  = makeChunkGeo();
+const STRAND_GEO = makeStrandGeo();
+const FLAKE_GEO  = makeFlakeGeo();
+
+function layerMaterial(kind){
+  if(kind === 'chunk')  return new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.34, metalness:0.02, envMapIntensity:0.55});
+  if(kind === 'strand') return new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.55, metalness:0.0,  envMapIntensity:0.4});
+  if(kind === 'flake')  return new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.62, metalness:0.0,  envMapIntensity:0.35, side:THREE.DoubleSide});
+  return new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.46, metalness:0.0, envMapIntensity:0.6});
+}
+
+function buildInstancedLayer(def){
+  const geo = def.kind==='grain' ? GRAIN_GEO
+            : def.kind==='chunk' ? CHUNK_GEO
+            : def.kind==='strand'? STRAND_GEO
+            : FLAKE_GEO;
+
+  const mat = layerMaterial(def.kind);
+  const mesh = new THREE.InstancedMesh(geo, mat, def.count);
+
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const s = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const col = new THREE.Color();
+  const base = new THREE.Color(def.color);
+
+  for(let i=0;i<def.count;i++){
+    const rr = Math.sqrt(Math.random()) * STACK_R * 0.985;
+    const aa = Math.random()*Math.PI*2;
+    let yy = Math.random()*def.thick;
+    p.set(Math.cos(aa)*rr, yy, Math.sin(aa)*rr);
+
+    if(def.kind==='grain')      e.set(rnd(-0.7,0.7), rnd(6.28), rnd(-0.7,0.7));
+    else if(def.kind==='strand')e.set(rnd(6.28), rnd(6.28), rnd(6.28));
+    else                        e.set(rnd(6.28), rnd(6.28), rnd(6.28));
+
+    q.setFromEuler(e);
+    const sc = rnd(0.80, 1.28);
+    s.set(sc,sc,sc);
+
+    m.compose(p,q,s);
+    mesh.setMatrixAt(i,m);
+
+    col.copy(base);
+    if(def.kind==='grain'){
+      col.offsetHSL(rnd(-0.012,0.012), rnd(-0.10,0.10), rnd(-0.10,0.10));
+    } else if(def.kind==='chunk'){
+      if(Math.random()<0.16) col.offsetHSL(0.02, -0.28, 0.16);
+      else col.offsetHSL(rnd(-0.02,0.02), rnd(-0.08,0.08), rnd(-0.09,0.09));
+    } else {
+      col.offsetHSL(rnd(-0.02,0.02), rnd(-0.10,0.10), rnd(-0.10,0.10));
+    }
+    mesh.setColorAt(i, col);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if(mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function buildBaseDisc(def){
+  const g = new THREE.CylinderGeometry(STACK_R*0.97, STACK_R*0.97, def.thick*0.92, 48);
+  const c = new THREE.Color(def.color).multiplyScalar(0.62);
+  const m = new THREE.MeshStandardMaterial({
+    color: c, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.3
+  });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.position.y = def.thick*0.46;
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  return mesh;
+}
+
+const layerObjects = new Array(LAYER_DEFS.length).fill(null);
+
+function createLayer(index){
+  if(layerObjects[index]) return layerObjects[index];
+  const def = LAYER_DEFS[index];
+  const grp = new THREE.Group();
+
+  if(def.kind === 'disc'){
+    const geo = new THREE.CylinderGeometry(STACK_R*0.98, STACK_R*0.985, def.thick, 56, 1);
+    const mat = new THREE.MeshStandardMaterial({
+      color: def.color, roughness: 0.78, metalness: 0.0,
+      normalMap: DOUGH_NORMAL, normalScale: new THREE.Vector2(0.7,0.7),
+      envMapIntensity: 0.35
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.y = def.thick*0.5;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    grp.add(mesh);
+
+    const rimRing = new THREE.Mesh(
+      new THREE.TorusGeometry(STACK_R*0.985, 0.008, 8, 56),
+      new THREE.MeshStandardMaterial({color:0xc9b48b, roughness:0.9})
+    );
+    rimRing.rotation.x = Math.PI/2;
+    rimRing.position.y = def.thick*0.82;
+    grp.add(rimRing);
+  } else {
+    grp.add(buildBaseDisc(def));
+    grp.add(buildInstancedLayer(def));
+  }
+
+  grp.position.set(0, def.baseY, 0);
+  grp.userData = { def };
+  stackGroup.add(grp);
+  layerObjects[index] = grp;
+  return grp;
+}
+
+/* ============================================================
+   9. STEAM
+   ============================================================ */
+const steamSprites = [];
+const steamOrigin = new THREE.Vector3(0, TABLE_TOP + POT_H, 0);
+let steamStrength = 0.0;
+
+for(let i=0;i<28;i++){
+  const mat = new THREE.SpriteMaterial({
+    map: SOFT_DOT, color: 0xfff2df, transparent: true,
+    opacity: 0, depthWrite: false, blending: THREE.NormalBlending
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.setScalar(rnd(0.3,0.7));
+  scene.add(sp);
+  steamSprites.push({
+    sprite: sp,
+    life: rnd(0, 4),
+    dur: rnd(3.2, 6.0),
+    drift: new THREE.Vector2(rnd(-0.14,0.14), rnd(-0.14,0.14)),
+    rise: rnd(0.42, 0.95),
+    size: rnd(0.28, 0.72)
+  });
+}
+
+/* ============================================================
+   10. MENU BOOK
+   ============================================================ */
+const bookGroup = new THREE.Group();
+bookGroup.position.set(0.76, TABLE_TOP, 0.66);
+bookGroup.rotation.y = -0.62;
+bookGroup.visible = false;
+scene.add(bookGroup);
+
+let bookFrontPivot = null;
+let bookRightPage = null;
+let bookOpenAmount = 0;
+
+function pageTexture(side){
+  return makeTex(512, 400, (x,w,h)=>{
+    x.fillStyle = '#efe6d2'; x.fillRect(0,0,w,h);
+    for(let i=0;i<2600;i++){
+      x.fillStyle = `rgba(${Math.random()<0.5?210:255},${Math.random()<0.5?200:245},${Math.random()<0.5?170:225},${0.05+Math.random()*0.10})`;
+      x.fillRect(Math.random()*w, Math.random()*h, 1+Math.random()*3, 1);
+    }
+    const eg = x.createLinearGradient(0,0,w,0);
+    eg.addColorStop(0,'rgba(120,100,70,0.22)');
+    eg.addColorStop(0.12,'rgba(0,0,0,0)');
+    eg.addColorStop(0.88,'rgba(0,0,0,0)');
+    eg.addColorStop(1,'rgba(120,100,70,0.22)');
+    x.fillStyle = eg; x.fillRect(0,0,w,h);
+
+    x.fillStyle = '#3a2a18';
+
+    if(side === 'left'){
+      x.textAlign = 'center';
+      x.font = 'italic 30px Georgia, serif';
+      x.fillStyle = '#8a6b3c';
+      x.fillText('D U M', w/2, 66);
+      x.strokeStyle = 'rgba(138,107,60,0.55)';
+      x.lineWidth = 1;
+      x.beginPath(); x.moveTo(120,84); x.lineTo(w-120,84); x.stroke();
+
+      x.font = '15px Georgia, serif';
+      x.fillStyle = '#4a3820';
+      const lines = [
+        'Aged basmati, layered by hand',
+        'and sealed with dough.',
+        '',
+        'Slow-fired on coal for',
+        'two hours. Opened at',
+        'the table, never before.',
+      ];
+      let y = 128;
+      for(const l of lines){ x.fillText(l, w/2, y); y += 24; }
+
+      x.font = 'italic 14px Georgia, serif';
+      x.fillStyle = '#8a6b3c';
+      x.fillText('— since 1974 —', w/2, h-42);
+    } else {
+      x.textAlign = 'left';
+      x.font = 'italic 22px Georgia, serif';
+      x.fillStyle = '#8a6b3c';
+      x.fillText('The Combos', 46, 58);
+      x.strokeStyle = 'rgba(138,107,60,0.45)';
+      x.beginPath(); x.moveTo(46,72); x.lineTo(w-46,72); x.stroke();
+
+      const items = [
+        ['I.  The Solo',      'Mutton dum · raita · salan',   '₹ 420'],
+        ['II. The Gathering', 'Mutton dum · kebab · 2 breads', '₹ 890'],
+        ['III. The Feast',    'Mutton · chicken · 4 breads',  '₹ 1,540'],
+      ];
+      let y = 122;
+      for(const [t,d,p] of items){
+        x.font = '17px Georgia, serif';
+        x.fillStyle = '#3a2a18';
+        x.fillText(t, 48, y);
+        x.font = 'italic 12.5px Georgia, serif';
+        x.fillStyle = '#7a6242';
+        x.fillText(d, 48, y+20);
+        x.textAlign = 'right';
+        x.font = '15px Georgia, serif';
+        x.fillStyle = '#8a6b3c';
+        x.fillText(p, w-46, y+6);
+        x.textAlign = 'left';
+        x.strokeStyle = 'rgba(138,107,60,0.18)';
+        x.beginPath(); x.moveTo(46,y+34); x.lineTo(w-46,y+34); x.stroke();
+        y += 72;
+      }
+    }
+  }, {srgb:true});
+}
+
+{
+  const leatherMat = new THREE.MeshStandardMaterial({
+    color: 0x1d1410, roughness: 0.72, metalness: 0.05, envMapIntensity: 0.4
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xc9a44e, roughness: 0.28, metalness: 1.0, envMapIntensity: 1.3
+  });
+
+  const BW = 0.44, BD = 0.34, TH = 0.016;
+
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.026, TH*3, BD), leatherMat);
+  spine.position.set(0, TH*1.2, 0);
+  spine.castShadow = true;
+  bookGroup.add(spine);
+
+  const back = new THREE.Mesh(new THREE.BoxGeometry(BW, TH, BD), leatherMat);
+  back.position.set(BW/2, 0, 0);
+  back.castShadow = true; back.receiveShadow = true;
+  bookGroup.add(back);
+
+  const border = new THREE.Mesh(new THREE.BoxGeometry(BW*0.9, 0.002, BD*0.9), goldMat);
+  border.position.set(BW/2, TH*0.5+0.001, 0);
+  bookGroup.add(border);
+  const borderInner = new THREE.Mesh(new THREE.BoxGeometry(BW*0.86, 0.003, BD*0.86), leatherMat);
+  borderInner.position.set(BW/2, TH*0.5+0.0015, 0);
+  bookGroup.add(borderInner);
+
+  const pageMat = new THREE.MeshStandardMaterial({color:0xe9dfc8, roughness:0.9, metalness:0, envMapIntensity:0.3});
+  const pages = new THREE.Mesh(new THREE.BoxGeometry(BW*0.94, TH*2.0, BD*0.92), pageMat);
+  pages.position.set(BW*0.48, TH*1.35, 0);
+  pages.castShadow = true; pages.receiveShadow = true;
+  bookGroup.add(pages);
+
+  const leftPageMat = new THREE.MeshStandardMaterial({
+    map: pageTexture('left'), roughness: 0.92, metalness: 0, envMapIntensity: 0.25,
+    side: THREE.DoubleSide
+  });
+  const leftPage = new THREE.Mesh(new THREE.PlaneGeometry(BW*0.88, BD*0.86), leftPageMat);
+  leftPage.rotation.x = -Math.PI/2;
+  leftPage.position.set(BW*0.48, TH*2.36, 0);
+  bookGroup.add(leftPage);
+
+  bookFrontPivot = new THREE.Group();
+  bookFrontPivot.position.set(0, TH*2.55, 0);
+  bookGroup.add(bookFrontPivot);
+
+  const front = new THREE.Mesh(new THREE.BoxGeometry(BW, TH, BD), leatherMat);
+  front.position.set(BW/2, 0, 0);
+  front.castShadow = true;
+  bookFrontPivot.add(front);
+
+  const fBorder = new THREE.Mesh(new THREE.BoxGeometry(BW*0.9, 0.002, BD*0.9), goldMat);
+  fBorder.position.set(BW/2, TH*0.5+0.001, 0);
+  bookFrontPivot.add(fBorder);
+
+  const rightPageMat = new THREE.MeshStandardMaterial({
+    map: pageTexture('right'), roughness: 0.92, metalness: 0, envMapIntensity: 0.25,
+    side: THREE.DoubleSide
+  });
+  bookRightPage = new THREE.Mesh(new THREE.PlaneGeometry(BW*0.88, BD*0.86), rightPageMat);
+  bookRightPage.rotation.x = -Math.PI/2;
+  bookRightPage.position.set(BW/2, -0.006, 0);
+  bookRightPage.visible = false;
+  bookFrontPivot.add(bookRightPage);
+
+  const titleStrip = new THREE.Mesh(new THREE.BoxGeometry(BW*0.34, 0.0025, 0.012), goldMat);
+  titleStrip.position.set(BW/2, TH*0.5+0.002, 0.06);
+  bookFrontPivot.add(titleStrip);
+}
+
+/* ============================================================
+   11. BLACK BOX
+   ============================================================ */
+const boxGroup = new THREE.Group();
+boxGroup.position.set(0, TABLE_TOP, 0);
+boxGroup.visible = false;
+scene.add(boxGroup);
+
+let boxLidPivot = null;
+let boxSeal = null;
+let boxLidTex = null;
+
+const BOX_W = 0.80, BOX_H = 0.58, BOX_D = 0.74;
+
+{
+  const blackMat = new THREE.MeshStandardMaterial({
+    color: 0x0a0a0c, roughness: 0.62, metalness: 0.28, envMapIntensity: 0.55
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xc9a44e, roughness: 0.3, metalness: 1.0, envMapIntensity: 1.4
+  });
+  const T = 0.016;
+
+  const bottom = new THREE.Mesh(new THREE.BoxGeometry(BOX_W, T, BOX_D), blackMat);
+  bottom.position.y = T/2;
+  bottom.castShadow = true; bottom.receiveShadow = true;
+  boxGroup.add(bottom);
+
+  const wallFB = new THREE.BoxGeometry(BOX_W, BOX_H, T);
+  const wallLR = new THREE.BoxGeometry(T, BOX_H, BOX_D);
+  const front = new THREE.Mesh(wallFB, blackMat);
+  front.position.set(0, BOX_H/2, BOX_D/2 - T/2);
+  front.castShadow = true; front.receiveShadow = true;
+  boxGroup.add(front);
+  const back = new THREE.Mesh(wallFB, blackMat);
+  back.position.set(0, BOX_H/2, -BOX_D/2 + T/2);
+  back.castShadow = true; back.receiveShadow = true;
+  boxGroup.add(back);
+  const leftW = new THREE.Mesh(wallLR, blackMat);
+  leftW.position.set(-BOX_W/2 + T/2, BOX_H/2, 0);
+  leftW.castShadow = true; leftW.receiveShadow = true;
+  boxGroup.add(leftW);
+  const rightW = new THREE.Mesh(wallLR, blackMat);
+  rightW.position.set(BOX_W/2 - T/2, BOX_H/2, 0);
+  rightW.castShadow = true; rightW.receiveShadow = true;
+  boxGroup.add(rightW);
+
+  const rimGold = new THREE.Mesh(
+    new THREE.BoxGeometry(BOX_W+0.004, 0.006, BOX_D+0.004),
+    goldMat
+  );
+  rimGold.position.y = BOX_H;
+  boxGroup.add(rimGold);
+  const rimCut = new THREE.Mesh(
+    new THREE.BoxGeometry(BOX_W-0.03, 0.008, BOX_D-0.03),
+    blackMat
+  );
+  rimCut.position.y = BOX_H + 0.002;
+  boxGroup.add(rimCut);
+
+  const inner = new THREE.Mesh(
+    new THREE.BoxGeometry(BOX_W-0.04, BOX_H-0.03, BOX_D-0.04),
+    new THREE.MeshStandardMaterial({color:0x030303, roughness:1, metalness:0, side:THREE.BackSide})
+  );
+  inner.position.y = BOX_H/2;
+  boxGroup.add(inner);
+
+  boxLidPivot = new THREE.Group();
+  boxLidPivot.position.set(0, BOX_H, -BOX_D/2);
+  boxGroup.add(boxLidPivot);
+
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(BOX_W+0.012, 0.026, BOX_D+0.012), blackMat);
+  lid.position.set(0, 0.013, BOX_D/2);
+  lid.castShadow = true; lid.receiveShadow = true;
+  boxLidPivot.add(lid);
+
+  boxLidTex = makeTex(512,512,(x,w,h)=>{
+    x.fillStyle = '#0c0c0e'; x.fillRect(0,0,w,h);
+    x.strokeStyle = 'rgba(201,164,78,0.75)';
+    x.lineWidth = 4;
+    x.strokeRect(40,40,w-80,h-80);
+    x.strokeStyle = 'rgba(201,164,78,0.32)';
+    x.lineWidth = 1.5;
+    x.strokeRect(56,56,w-112,h-112);
+    x.fillStyle = '#c9a44e';
+    x.textAlign = 'center';
+    x.font = 'italic 92px Georgia, serif';
+    x.fillText('NAME', w/2, h/2 - 6);
+    x.font = '22px Georgia, serif';
+    x.fillStyle = 'rgba(201,164,78,0.72)';
+    x.fillText('B I R Y A N I', w/2, h/2 + 42);
+    x.font = 'italic 18px Georgia, serif';
+    x.fillStyle = 'rgba(201,164,78,0.5)';
+    x.fillText('sealed by hand', w/2, h-78);
+  }, {srgb:true});
+
+  const lidTop = new THREE.Mesh(
+    new THREE.PlaneGeometry(BOX_W*0.86, BOX_D*0.86),
+    new THREE.MeshStandardMaterial({
+      map: boxLidTex, roughness: 0.5, metalness: 0.5,
+      envMapIntensity: 0.9, transparent: false
+    })
+  );
+  lidTop.rotation.x = -Math.PI/2;
+  lidTop.position.set(0, 0.0265, BOX_D/2);
+  boxLidPivot.add(lidTop);
+
+  boxSeal = new THREE.Group();
+  boxSeal.position.set(0, 0, BOX_D/2);
+  boxSeal.visible = false;
+  boxLidPivot.add(boxSeal);
+
+  const wax = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.062, 0.066, 0.014, 32),
+    new THREE.MeshStandardMaterial({
+      color: 0x8c1616, roughness: 0.30, metalness: 0.06,
+      envMapIntensity: 0.9
+    })
+  );
+  wax.castShadow = true;
+  boxSeal.add(wax);
+
+  const waxRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.062, 0.006, 8, 32),
+    new THREE.MeshStandardMaterial({color:0x6d1010, roughness:0.42, metalness:0.1})
+  );
+  waxRing.rotation.x = Math.PI/2;
+  boxSeal.add(waxRing);
+
+  const emblem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.028, 0.028, 0.004, 24),
+    goldMat
+  );
+  emblem.position.y = 0.0075;
+  boxSeal.add(emblem);
+
+  const emblemCut = new THREE.Mesh(
+    new THREE.TorusGeometry(0.018, 0.0035, 6, 20),
+    goldMat
+  );
+  emblemCut.rotation.x = Math.PI/2;
+  emblemCut.position.y = 0.0095;
+  boxSeal.add(emblemCut);
+}
+
+/* ============================================================
+   12. CAMERA RIG
+   ============================================================ */
+const CAM = {
+  focus: new THREE.Vector3(0, 0.75, 0),
+  radius: 9.6,
+  theta: 0.42,
+  phi: 1.02
+};
+
+function applyCamera(){
+  const sp = Math.sin(CAM.phi), cp = Math.cos(CAM.phi);
+  camera.position.set(
+    CAM.focus.x + CAM.radius * sp * Math.sin(CAM.theta),
+    CAM.focus.y + CAM.radius * cp,
+    CAM.focus.z + CAM.radius * sp * Math.cos(CAM.theta)
+  );
+  camera.lookAt(CAM.focus);
+  camera.updateMatrixWorld();
+}
+
+function flyCamera(focus, radius, theta, phi, dur=1.8, delay=0){
+  tween({
+    target: CAM,
+    to: { 'focus.x':focus[0], 'focus.y':focus[1], 'focus.z':focus[2],
+          radius, theta, phi },
+    dur, ease: easeInOutQuart, delay
+  });
+}
+
+/* pointer orbit */
+let dragging = false, dragMoved = 0, lastX = 0, lastY = 0, downX=0, downY=0;
+
+canvas.addEventListener('pointerdown', (e)=>{
+  dragging = true;
+  lastX = downX = e.clientX;
+  lastY = downY = e.clientY;
+  dragMoved = 0;
+  killTweens(tw => tw.target === CAM);
+});
+canvas.addEventListener('pointermove', (e)=>{
+  if(!dragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  dragMoved += Math.abs(dx) + Math.abs(dy);
+  CAM.theta -= dx * 0.0052;
+  CAM.phi   -= dy * 0.0042;
+  CAM.phi = clamp(CAM.phi, 0.22, 1.46);
+});
+canvas.addEventListener('pointerup', (e)=>{
+  dragging = false;
+  if(dragMoved < 6) handleClick(e);
+});
+canvas.addEventListener('pointercancel', ()=> dragging = false);
+
+/* ============================================================
+   13. UI
+   ============================================================ */
+const hintEl    = document.getElementById('hint');
+const mainBtn   = document.getElementById('mainBtn');
+const ingEl     = document.getElementById('ingredients');
+const comboEl   = document.getElementById('combos');
+const labelsEl  = document.getElementById('labels');
+
+function setHint(html){
+  if(!html){ hintEl.classList.remove('on'); return; }
+  hintEl.innerHTML = html;
+  hintEl.classList.add('on');
+}
+function setMainBtn(text){
+  if(!text){ mainBtn.classList.remove('on'); mainBtn.onclick=null; return; }
+  mainBtn.textContent = text;
+  mainBtn.classList.add('on');
+}
+
+LAYER_DEFS.forEach((d,i)=>{
+  const b = document.createElement('button');
+  b.className = 'ing';
+  b.dataset.i = i;
+  b.innerHTML = `<span class="n">${d.name}</span><span class="d">${d.sub}</span>`;
+  b.addEventListener('click', ()=> addIngredient(i));
+  ingEl.appendChild(b);
+});
+
+const COMBOS = [
+  { t:'Combo I',   m:'The Solo',      p:'₹ 420',  d:'Mutton dum · raita · salan' },
+  { t:'Combo II',  m:'The Gathering', p:'₹ 890',  d:'Mutton dum · kebab · 2 breads' },
+  { t:'Combo III', m:'The Feast',     p:'₹ 1,540',d:'Mutton · chicken · 4 breads' },
+];
+let chosenCombo = null;
+
+COMBOS.forEach((c,i)=>{
+  const b = document.createElement('button');
+  b.className = 'combo';
+  b.innerHTML = `<div class="t">${c.t}</div><div class="m">${c.m}</div><div class="p">${c.p}</div>`;
+  b.addEventListener('click', ()=> chooseCombo(i, b));
+  comboEl.appendChild(b);
+});
+
+const labelEls = LAYER_DEFS.map(d=>{
+  const el = document.createElement('div');
+  el.className = 'lbl';
+  el.innerHTML = `<b>${d.name}</b><i>${d.sub}</i>`;
+  labelsEl.appendChild(el);
+  return el;
+});
+
+/* ============================================================
+   14. STATE MACHINE
+   ============================================================ */
+let STAGE = 'intro';
+let activePot = null;
+let activePotIdx = -1;
+let hoveredPot = null;
+let addedCount = 0;
+let logoLanded = false;
+
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+
+function setStage(s){ STAGE = s; }
+
+function startIntro(){
+  setStage('intro');
+  flyCamera([0, 0.78, 0], 9.6, 0.42, 1.02, 2.2);
+  setMainBtn(null);
+  ingEl.classList.remove('on');
+  comboEl.classList.remove('on');
+  steamStrength = 0.35;
+  steamOrigin.set(0, 0.9, 0);
+}
+
+function revealIntroHint(){
+  setHint('Six hammered handis stand over a bed of glowing coal.<br><em>Choose one.</em>');
+}
+
+/* ---------- CLICK ---------- */
+function handleClick(e){
+  if(STAGE === 'intro'){
+    if(!logoLanded) return;
+    pointerNDC.x = (e.clientX / innerWidth) * 2 - 1;
+    pointerNDC.y = -(e.clientY / innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hits = raycaster.intersectObjects(POTS, true);
+    if(hits.length){
+      let obj = hits[0].object;
+      while(obj && !obj.userData.pot) obj = obj.parent;
+      if(obj && obj.userData.pot){
+        const pot = obj.userData.pot;
+        const idx = POTS.indexOf(pot);
+        if(idx >= 0) launchPot(idx);
+      }
+    }
+  } else if(STAGE === 'menu' && !bookOpenAmount){
+    const hits = raycaster.intersectObjects(bookGroup.children, true);
+    if(hits.length) openBook();
+  }
+}
+
+/* ---------- POT FLIGHT ---------- */
+function launchPot(idx){
+  if(activePot) return;
+  if(!logoLanded) return;
+  activePotIdx = idx;
+  activePot = POTS[idx];
+  setStage('flying');
+  setHint('');
+  setMainBtn(null);
+
+  POTS.forEach(p=>{ p.userData.mat.emissive.setHex(0x000000); });
+
+  const start = activePot.position.clone();
+  const end   = new THREE.Vector3(0, TABLE_TOP, 0);
+  const mid   = new THREE.Vector3(
+    (start.x + end.x) * 0.5,
+    Math.max(start.y, end.y) + 2.1,
+    (start.z + end.z) * 0.5
+  );
+  const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+
+  const prog = { t: 0 };
+  const spin = rnd(-2.2, 2.2);
+
+  tween({
+    target: prog, to: { t: 1 }, dur: 2.1, ease: easeInOutQuart,
+    onUpdate: ()=>{
+      const p = curve.getPoint(prog.t);
+      activePot.position.copy(p);
+      activePot.rotation.y = spin * prog.t;
+      activePot.rotation.z = Math.sin(prog.t * Math.PI) * 0.20;
+    },
+    onDone: ()=>{
+      activePot.rotation.set(0, 0, 0);
+      activePot.position.set(0, TABLE_TOP, 0);
+      flyCamera([0, 1.35, 0], 3.05, 0.42, 0.78, 1.7);
+      setTimeout(removeLid, 500);
+    }
+  });
+
+  flyCamera([0, 1.6, 0], 6.4, 0.42, 0.86, 2.0);
+}
+
+function removeLid(){
+  if(!activePot) return;
+  const lid = activePot.userData.lid;
+  const startY = lid.position.y;
+
+  tween({
+    target: lid.position, to: { y: startY + 0.9, x: 0.9, z: -0.5 },
+    dur: 1.4, ease: easeOutCubic,
+    onUpdate: (k)=>{
+      lid.rotation.z = -k * 1.1;
+      lid.rotation.x = k * 0.5;
+    },
+    onDone: ()=>{ lid.visible = false; }
+  });
+  tween({
+    target: lid.scale, to: { x:0.01, y:0.01, z:0.01 },
+    dur: 1.0, delay: 0.6, ease: easeInCubic
+  });
+
+  setTimeout(startFill, 900);
+}
+
+/* ---------- FILL ---------- */
+function startFill(){
+  setStage('fill');
+  steamOrigin.set(0, TABLE_TOP + POT_H, 0);
+  steamStrength = 0.55;
+  setHint('Fill it by hand. Every layer goes in cold —<br>the coal does the rest.');
+  ingEl.classList.add('on');
+  setMainBtn(null);
+  addedCount = 0;
+}
+
+function addIngredient(i){
+  if(STAGE !== 'fill') return;
+  if(layerObjects[i]) return;
+  const btn = ingEl.querySelector(`.ing[data-i="${i}"]`);
+  if(btn) btn.classList.add('used');
+
+  const def = LAYER_DEFS[i];
+  const layer = createLayer(i);
+
+  const targetY = def.baseY;
+  layer.position.y = targetY + 1.35;
+  layer.scale.setScalar(0.72);
+
+  tween({
+    target: layer.position, to: { y: targetY },
+    dur: 0.95, ease: easeOutBack
+  });
+  tween({
+    target: layer.scale, to: { x:1, y:1, z:1 },
+    dur: 0.95, ease: easeOutQuint
+  });
+
+  steamStrength = Math.min(1.0, 0.55 + (++addedCount) * 0.08);
+
+  tween({
+    target: CAM, to: { radius: 3.05 - addedCount*0.045, phi: 0.78 + addedCount*0.006 },
+    dur: 0.7, ease: easeOutCubic
+  });
+
+  if(addedCount >= LAYER_DEFS.length){
+    setTimeout(()=>{
+      setHint('Six layers. Sealed under dough, cooked on coal.');
+      setMainBtn('See the layers');
+      mainBtn.onclick = goLayers;
+    }, 1100);
+  }
+}
+
+/* ---------- LAYERS ---------- */
+function goLayers(){
+  if(STAGE !== 'fill') return;
+  setStage('layers');
+  setMainBtn(null);
+  ingEl.classList.remove('on');
+  setHint('');
+
+  if(activePot){
+    const m = activePot.userData.mat;
+    m.transparent = true;
+    tween({ target: m, to: { opacity: 0 }, dur: 1.1, ease: easeInCubic });
+    tween({ target: activePot.position, to: { y: TABLE_TOP - 0.85 }, dur: 1.1, ease: easeInCubic });
+    tween({ target: activePot.scale, to: { x:0.55, y:0.55, z:0.55 }, dur: 1.1, ease: easeInCubic,
+      onDone: ()=>{ activePot.visible = false; } });
+  }
+
+  flyCamera([0, 1.56, 0], 3.9, 0.42, 0.98, 1.8);
+
+  LAYER_DEFS.forEach((d,i)=>{
+    const layer = layerObjects[i];
+    if(!layer) return;
+    const ty = d.baseY + i * d.sep;
+    tween({
+      target: layer.position, to: { y: ty },
+      dur: 1.5, delay: 0.45 + i*0.09, ease: easeInOutCubic
+    });
+  });
+
+  setTimeout(()=>{
+    labelEls.forEach(el=>el.classList.add('on'));
+  }, 1500);
+
+  setTimeout(()=>{
+    setMainBtn('Open the menu');
+    mainBtn.onclick = goMenu;
+  }, 2400);
+}
+
+/* ---------- MENU ---------- */
+let bookOpened = false;
+
+function goMenu(){
+  if(STAGE !== 'layers') return;
+  setStage('menu');
+  setMainBtn(null);
+  labelEls.forEach(el=>el.classList.remove('on'));
+
+  LAYER_DEFS.forEach((d,i)=>{
+    const layer = layerObjects[i];
+    if(!layer) return;
+    tween({ target: layer.position, to: { y: d.baseY }, dur: 1.1, delay: i*0.05, ease: easeInOutCubic });
+  });
+
+  tween({ target: stackGroup.position, to: { x:-0.18, z:-0.30 }, dur: 1.2, ease: easeInOutCubic });
+
+  bookGroup.visible = true;
+  bookGroup.scale.setScalar(0.01);
+  tween({ target: bookGroup.scale, to: { x:1, y:1, z:1 }, dur: 1.0, delay: 0.5, ease: easeOutBack });
+
+  flyCamera([0.62, TABLE_TOP + 0.14, 0.52], 2.05, 0.30, 0.80, 1.9, 0.3);
+
+  setHint('The menu is bound in leather.<br><em>Open it.</em>');
+}
+
+function openBook(){
+  if(bookOpened) return;
+  bookOpened = true;
+  setHint('');
+
+  tween({
+    target: bookFrontPivot.rotation, to: { y: -Math.PI },
+    dur: 1.25, ease: easeInOutCubic,
+    onUpdate: (k)=>{ bookOpenAmount = k; },
+    onDone: ()=>{
+      bookRightPage.visible = true;
+      comboEl.classList.add('on');
+      flyCamera([0.66, TABLE_TOP + 0.10, 0.56], 1.65, 0.26, 0.72, 1.2);
+    }
+  });
+
+  setTimeout(()=>{ bookRightPage.visible = true; }, 620);
+}
+
+function chooseCombo(i, btn){
+  if(STAGE !== 'menu') return;
+  chosenCombo = i;
+  [...comboEl.children].forEach((c,k)=> c.classList.toggle('sel', k===i));
+
+  setHint(`<em>${COMBOS[i].m}</em> — ${COMBOS[i].d}`);
+
+  setTimeout(()=>{
+    setMainBtn('Box it');
+    mainBtn.onclick = goBox;
+  }, 700);
+}
+
+/* ---------- BOX ---------- */
+function goBox(){
+  if(STAGE !== 'menu') return;
+  setStage('box');
+  setMainBtn(null);
+  comboEl.classList.remove('on');
+  setHint('');
+
+  tween({ target: bookGroup.scale, to: { x:0.01, y:0.01, z:0.01 }, dur: 0.8, ease: easeInCubic,
+    onDone: ()=>{ bookGroup.visible = false; } });
+
+  tween({ target: stackGroup.position, to: { x:0, z:0 }, dur: 0.9, ease: easeInOutCubic });
+
+  boxGroup.visible = true;
+  boxGroup.scale.setScalar(0.01);
+  boxGroup.position.y = TABLE_TOP - 0.05;
+  tween({ target: boxGroup.scale, to: { x:1, y:1, z:1 }, dur: 1.0, delay: 0.35, ease: easeOutBack });
+  tween({ target: boxGroup.position, to: { y: TABLE_TOP }, dur: 1.0, delay: 0.35, ease: easeOutCubic });
+
+  flyCamera([0, TABLE_TOP + 0.36, 0], 2.35, 0.40, 0.94, 1.9, 0.2);
+
+  setTimeout(()=>{
+    tween({
+      target: stackGroup.position,
+      to: { x: 0, y: TABLE_TOP + 0.035, z: 0 },
+      dur: 1.0, ease: easeInOutCubic
+    });
+    tween({
+      target: stackGroup.scale,
+      to: { x: 0.86, y: 0.86, z: 0.86 },
+      dur: 1.0, ease: easeInOutCubic,
+      onDone: ()=>{ stackGroup.visible = false; }
+    });
+  }, 900);
+
+  setTimeout(()=>{
+    boxLidPivot.rotation.x = -0.85;
+    tween({
+      target: boxLidPivot.rotation, to: { x: 0 },
+      dur: 1.25, ease: easeInOutCubic
+    });
+  }, 1950);
+
+  setTimeout(()=>{
+    boxSeal.visible = true;
+    boxSeal.position.y = 0.55;
+    boxSeal.scale.setScalar(1.6);
+    tween({
+      target: boxSeal.position, to: { y: 0.018 },
+      dur: 0.55, ease: easeInCubic
+    });
+    tween({
+      target: boxSeal.scale, to: { x:1, y:1, z:1 },
+      dur: 0.55, ease: easeInCubic
+    });
+  }, 3050);
+
+  setTimeout(()=>{
+    flyCamera([0, TABLE_TOP + 0.30, 0], 4.6, 0.55, 0.96, 2.4);
+    setHint('Sealed. Nothing leaves this box<br>until you open it at the table.');
+    setMainBtn('Order again');
+    mainBtn.onclick = ()=>{ location.reload(); };
+    STAGE = 'done';
+  }, 3900);
+}
+
+/* ============================================================
+   15. POINTER HOVER (intro)
+   ============================================================ */
+canvas.addEventListener('pointermove', (e)=>{
+  if(STAGE !== 'intro' || !logoLanded){ canvas.style.cursor = 'default'; return; }
+  pointerNDC.x = (e.clientX / innerWidth) * 2 - 1;
+  pointerNDC.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(POTS, true);
+
+  let found = null;
+  if(hits.length){
+    let o = hits[0].object;
+    while(o && !o.userData.pot) o = o.parent;
+    if(o) found = o.userData.pot;
+  }
+
+  if(found !== hoveredPot){
+    if(hoveredPot) hoveredPot.userData.mat.emissive.setHex(0x000000);
+    hoveredPot = found;
+    if(hoveredPot) hoveredPot.userData.mat.emissive.setHex(0x3a1c05);
+    canvas.style.cursor = hoveredPot ? 'pointer' : 'default';
+  }
+});
+
+/* ============================================================
+   16. POST PROCESSING
+   ============================================================ */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.52, 0.72, 0.62);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* ============================================================
+   17. LABEL PROJECTION
+   ============================================================ */
+const _v = new THREE.Vector3();
+function updateLabels(){
+  if(STAGE !== 'layers' && STAGE !== 'menu') return;
+  const show = (STAGE === 'layers');
+  for(let i=0;i<LAYER_DEFS.length;i++){
+    const el = labelEls[i];
+    const layer = layerObjects[i];
+    if(!layer || !show){ el.classList.remove('on'); continue; }
+
+    const d = LAYER_DEFS[i];
+    const worldY = STACK_Y + layer.position.y + d.thick * 0.5;
+    _v.set(0.50, worldY, 0.12);
+    _v.project(camera);
+
+    const sx = (_v.x * 0.5 + 0.5) * innerWidth;
+    const sy = (-_v.y * 0.5 + 0.5) * innerHeight;
+    el.style.left = sx + 'px';
+    el.style.top  = sy + 'px';
+  }
+}
+
+/* ============================================================
+   18. MAIN LOOP
+   ============================================================ */
+const clock = new THREE.Clock();
+
+function updateSteam(dt, t){
+  for(const s of steamSprites){
+    s.life += dt;
+    if(s.life > s.dur) s.life = 0;
+
+    const k = s.life / s.dur;
+    const p = s.sprite.position;
+
+    const baseX = steamOrigin.x + Math.sin(s.life*0.9 + s.dur)*0.10 + s.drift.x * s.life;
+    const baseZ = steamOrigin.z + Math.cos(s.life*0.7 + s.dur)*0.10 + s.drift.y * s.life;
+    const baseY = steamOrigin.y + s.rise * s.life;
+
+    p.set(baseX, baseY, baseZ);
+
+    const fade = Math.sin(k * Math.PI);
+    s.sprite.material.opacity = fade * 0.30 * steamStrength;
+    s.sprite.scale.setScalar(s.size * (0.55 + k * 2.3));
+  }
+}
+
+function animate(){
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t  = clock.elapsedTime;
+
+  updateTweens(dt);
+
+  for(const l of coalLights){
+    const ph = l.userData.phase;
+    l.intensity = 2.6 + Math.sin(t*2.1 + ph)*0.8 + Math.sin(t*5.7 + ph*2.0)*0.4;
+  }
+
+  coalGroup.rotation.y = Math.sin(t * 0.08) * 0.04;
+
+  updateSteam(dt, t);
+
+  if(bookRightPage && !bookOpened) bookRightPage.visible = false;
+
+  applyCamera();
+  updateLabels();
+
+  composer.render();
+  requestAnimationFrame(animate);
+}
+
+/* ============================================================
+   19. RESIZE
+   ============================================================ */
+function onResize(){
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloom.setSize(w, h);
+}
+window.addEventListener('resize', onResize);
+
+/* ============================================================
+   20. BOOT + OPENING SEQUENCE
+   ============================================================ */
+applyCamera();
+startIntro();
+
+/* ---------- OPENING : LOGO DRAWS, CURTAIN LIFTS, LOGO LANDS ---------- */
+const curtain  = document.getElementById('curtain');
+const logoWrap = document.getElementById('logoWrap');
+const logoSvg  = logoWrap.querySelector('svg');
+
+/* 1. Prepare every stroke so it is fully "undrawn" */
+const drawPaths = [...logoSvg.querySelectorAll('.draw')];
+drawPaths.forEach(p => {
+  const isCircle = p.tagName.toLowerCase() === 'circle';
+  const len = isCircle ? 2 * Math.PI * 8 : p.getTotalLength();
+  p.style.strokeDasharray  = len + 'px';
+  p.style.strokeDashoffset = len + 'px';
+});
+
+/* 2. Start drawing on the next frame */
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    drawPaths.forEach(p => {
+      const dur   = +(p.dataset.dur   || 600);
+      const delay = +(p.dataset.delay || 0);
+      p.style.transition = `stroke-dashoffset ${dur}ms cubic-bezier(0.4, 0, 0.2, 1) ${delay}ms, stroke 800ms ease`;
+      p.style.strokeDashoffset = '0px';
+    });
+  });
+});
+
+/* 3. Reveal the name */
+setTimeout(() => {
+  logoSvg.querySelector('.logo-text').classList.add('in');
+}, 1150);
+
+setTimeout(() => {
+  logoSvg.querySelector('.logo-sub').classList.add('in');
+}, 1400);
+
+/* 4. Lift the white curtain — the fire is already burning behind it */
+setTimeout(() => {
+  curtain.classList.add('lift');
+  document.body.classList.add('lifted');
+}, 2200);
+
+/* 5. The logo travels up into the top bar */
+setTimeout(() => {
+  logoWrap.classList.add('travel');
+}, 2300);
+
+/* 6. Logo has landed — hand over control to the scene */
+setTimeout(() => {
+  logoLanded = true;
+  revealIntroHint();
+  curtain.style.display = 'none';
+}, 3500);
+
+animate();
+</script>
+</body>
+</html>
